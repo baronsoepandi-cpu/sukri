@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Monitoring Penagihan SKR - Fast Delete</title> <!-- Judul diubah -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    /* ... (CSS tetap sama seperti kode sebelumnya) ... */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #f8fafc; color: #334155; }
+    
+    .navbar {
+      background-color: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+    .navbar h1 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    
+    .status-container { display: flex; align-items: center; gap: 10px; }
+    .badge-data { background-color: #1e293b; color: #cbd5e1; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; border: 1px solid #334155; }
+    
+    .btn-refresh {
+      background: #10b981;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-refresh:hover { background: #059669; }
+
+    .container { padding: 16px; max-width: 1500px; margin: 0 auto; }
+    
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      border: 1px solid #e2e8f0;
+    }
+    .card-info p { font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+    .card-info h2 { font-size: 18px; font-weight: 700; color: #0f172a; }
+    .card-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; }
+    
+    .icon-red { background-color: #ef4444; }
+    .icon-blue { background-color: #3b82f6; }
+    .icon-cyan { background-color: #06b6d4; }
+    
+    .table-container { background: white; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0; }
+    
+    .table-header { 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      margin-bottom: 16px; 
+      flex-wrap: wrap; 
+      gap: 12px; 
+    }
+    .table-title { 
+      font-size: 18px; 
+      font-weight: 700; 
+      color: #0f172a; 
+      display: flex; 
+      align-items: center; 
+      gap: 10px; 
+    }
+    .table-title i { color: #10b981; font-size: 20px; }
+
+    .table-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    
+    .search-input { 
+      padding: 8px 14px; 
+      border: 1px solid #cbd5e1; 
+      border-radius: 8px; 
+      font-size: 13px; 
+      outline: none; 
+      min-width: 200px;
+    }
+    .search-input:focus { border-color: #10b981; }
+
+    .select-input { 
+      padding: 8px 12px; 
+      border: 1px solid #cbd5e1; 
+      border-radius: 8px; 
+      font-size: 13px; 
+      outline: none; 
+      background: #fff; 
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background-color: #ef4444;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s;
+    }
+    .btn-danger:hover { background-color: #dc2626; }
+    .btn-danger:disabled { background-color: #cbd5e1; cursor: not-allowed; }
+
+    .row-checkbox, #select-all {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: #ef4444;
+    }
+    
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    
+    th { 
+      background-color: #f8fafc; 
+      color: #64748b; 
+      font-weight: 700; 
+      padding: 12px 10px; 
+      border-bottom: 2px solid #e2e8f0; 
+      text-transform: uppercase; 
+      font-size: 11px; 
+      letter-spacing: 0.5px;
+    }
+    td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #334155; white-space: nowrap; }
+    
+    .tag-red { color: #dc2626; font-weight: 700; }
+    .phone-link { color: #2563eb; text-decoration: none; font-weight: 600; padding: 4px 8px; background: #eff6ff; border-radius: 6px; display: inline-block; }
+    .phone-link:hover { background: #dbeafe; }
+    
+    .btn-detail {
+      background-color: #0f172a;
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-detail:hover { background-color: #334155; }
+    
+    .pagination-container { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 12px; color: #64748b; flex-wrap: wrap; gap: 8px; }
+    .btn-page { padding: 8px 16px; border: 1px solid #cbd5e1; background: white; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; color: #334155; }
+    .btn-page:hover:not(:disabled) { background: #f1f5f9; }
+    .btn-page:disabled { opacity: 0.4; cursor: not-allowed; }
+    
+    .loading-state { text-align: center; padding: 40px; color: #64748b; font-size: 14px; }
+
+    /* Modal Pop-up Detail */
+    .modal {
+      display: none; 
+      position: fixed; 
+      z-index: 1000; 
+      left: 0;
+      top: 0;
+      width: 100%; 
+      height: 100%; 
+      background-color: rgba(15, 23, 42, 0.75); 
+      backdrop-filter: blur(4px);
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    
+    .modal-content-detail {
+      background-color: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 550px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      position: relative;
+    }
+
+    .modal-header-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+
+    .detail-group {
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .detail-group label {
+      font-weight: 700;
+      color: #64748b;
+      display: block;
+      margin-bottom: 2px;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .detail-group div {
+      color: #1e293b;
+      word-break: break-word;
+    }
+
+    .photo-grid-modal {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .photo-box { text-align: center; }
+    .photo-box label { font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 4px; display: block; }
+    .modal-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer; }
+
+    .modal-image-box {
+      background: transparent;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-image-box img { max-width: 95vw; max-height: 85vh; object-fit: contain; border-radius: 8px; }
+
+    .close-btn {
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (max-width: 600px) {
+      .container { padding: 10px; }
+      .metrics-grid { grid-template-columns: 1fr 1fr; }
+      .card:nth-child(3) { grid-column: span 2; }
+      .table-container { padding: 12px; }
+      .search-input { min-width: 100%; }
+      .table-controls { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <h1><i class="fa-solid fa-chart-line"></i> Monitoring Penagihan SKR</h1> <!-- Judul diubah -->
+    <div class="status-container">
+      <button class="btn-refresh" onclick="fetchData()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+      <span class="badge-data" id="total-data-badge">0 Data</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- (Bagian lain kode HTML di bawah ini tetap sama) -->
+    <div class="metrics-grid">
+      <div class="card">
+        <div class="card-info">
+          <p>Outstanding</p>
+          <h2 id="total-outstanding">Rp 0</h2>
+        </div>
+        <div class="card-icon icon-red"><i class="fa-solid fa-wallet"></i></div>
+      </div>
+      <div class="card">
+        <div class="card-info">
+          <p>Total Pokok</p>
+          <h2 id="total-pokok">Rp 0</h2>
+        </div>
+        <div class="card-icon icon-blue"><i class="fa-solid fa-money-bill-wave"></i></div>
+      </div>
+      <div class="card">
+        <div class="card-info">
+          <p>Total Nasabah</p>
+          <h2 id="total-nasabah">0</h2>
+        </div>
+        <div class="card-icon icon-cyan"><i class="fa-solid fa-users"></i></div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">
+          <i class="fa-solid fa-database"></i> Data Nasabah
+        </div>
+        <div class="table-controls">
+          <input type="text" class="search-input" id="search-box" placeholder="Cari Nama / ID Card..." oninput="handleSearchAndSort()">
+          
+          <select class="select-input" id="sort-select" onchange="handleSearchAndSort()">
+            <option value="default">Sortir: Default</option>
+            <option value="name-asc">Nama (A-Z)</option>
+            <option value="name-desc">Nama (Z-A)</option>
+            <option value="amount-desc">Tagihan (Terbesar)</option>
+            <option value="amount-asc">Tagihan (Terkecil)</option>
+            <option value="principal-desc">Pokok (Terbesar)</option>
+            <option value="principal-asc">Pokok (Terkecil)</option>
+          </select>
+
+          <select class="select-input" id="rows-per-page" onchange="changeRowsPerPage()">
+            <option value="25">25 Baris</option>
+            <option value="50" selected>50 Baris</option>
+            <option value="100">100 Baris</option>
+          </select>
+
+          <button class="btn-danger" id="btn-delete-selected" onclick="deleteSelectedRows()" disabled>
+            <i class="fa-solid fa-trash"></i> Hapus Terpilih (<span id="selected-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align: center; width: 40px;">
+                <input type="checkbox" id="select-all" onclick="toggleSelectAll(this)">
+              </th>
+              <th>NO</th>
+              <th>NAME</th>
+              <th>OUT SERIAL</th>
+              <th>ID CARD</th>
+              <th>NO MOBILE</th>
+              <th>AMOUNT (RP)</th>
+              <th>PRINCIPAL (RP)</th>
+              <th>AKSI DETAIL</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr><td colspan="9" class="loading-state"><i class="fa-solid fa-spinner fa-spin"></i> Memuat data dengan aman...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-container">
+        <div id="pagination-info">0 data</div>
+        <div>
+          <button class="btn-page" id="btn-prev" onclick="prevPage()">&lt; Prev</button>
+          <button class="btn-page" id="btn-next" onclick="nextPage()">Next &gt;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailModal" class="modal" onclick="closeDetailModal()">
+    <div class="modal-content-detail" onclick="event.stopPropagation()">
+      <div class="modal-header-title">
+        <span><i class="fa-solid fa-circle-info"></i> Detail Informasi Nasabah</span>
+        <button class="close-btn" onclick="closeDetailModal()">&times;</button>
+      </div>
+      <div id="detailContentBody"></div>
+    </div>
+  </div>
+
+  <div id="imageModal" class="modal" onclick="closeImageModal()">
+    <div class="modal-image-box" onclick="event.stopPropagation()">
+      <img id="modalImage" src="" alt="Preview Foto Full">
+    </div>
+  </div>
+
+  <script>
+    // SHEET_ID diperbarui sesuai link yang Anda berikan
+    const SHEET_ID = '1chmplVOHH09NOn4e66VQO1OJ3MCS3iYXwxMe1ZqdQlo';
+    const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
+    
+    // URL WEB APP GOOGLE APPS SCRIPT ANDA (Pastikan tetap sama)
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxREm6ltWRIHcBiqAD0c242t4Y7Csw3sQpXgfSiVk95ymNZSKx8uAwIJ-sz90OMHACm/exec';
+
+    // ... (Fungsi JavaScript lainnya tetap sama) ...
+    let rawData = [];
+    let filteredData = [];
+    let selectedTargets = new Set();
+    let currentPage = 1;
+    let pageSize = 50;
+    let isFirstLoad = true;
+
+    function formatRupiah(number) {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(number);
+    }
+
+    function parseNumber(value) {
+      if (!value) return 0;
+      let str = value.toString().trim().replace(/[^0-9.,-]/g, '');
+      if (!str) return 0;
+      if (str.includes('.') && str.includes(',')) {
+        str = str.lastIndexOf('.') > str.lastIndexOf(',') ? str.replace(/,/g, '') : str.replace(/\./g, '').replace(',', '.');
+      } else if (str.includes('.')) {
+        const parts = str.split('.');
+        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) str = str.replace(/\./g, '');
+      } else if (str.includes(',')) {
+        const parts = str.split(',');
+        str = (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) ? str.replace(/,/g, '') : str.replace(',', '.');
+      }
+      return parseFloat(str) || 0;
+    }
+
+    function parseCSVLine(text) {
+      let ret = [];
+      let inQuote = false;
+      let value = '';
+      for (let i = 0; i < text.length; i++) {
+        let c = text[i];
+        if (c === '"') {
+          inQuote = !inQuote;
+        } else if (c === ',' && !inQuote) {
+          ret.push(value.trim());
+          value = '';
+        } else {
+          value += c;
+        }
+      }
+      ret.push(value.trim());
+      return ret;
+    }
+
+    async function fetchData() {
+      try {
+        const response = await fetch(`${SHEET_URL}&t=${Date.now()}`);
+        if (!response.ok) throw new Error('Gagal mengambil data');
+        const textData = await response.text();
+        const lines = textData.split('\n').filter(l => l.trim().length > 0);
+
+        if (lines.length < 2) {
+          rawData = [];
+          filteredData = [];
+          selectedTargets.clear();
+          renderTable();
+          return;
+        }
+
+        const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().trim());
+        const getIndex = (possibleNames, defaultIndex) => {
+          for (let name of possibleNames) {
+            let idx = headers.indexOf(name.toLowerCase());
+            if (idx !== -1) return idx;
+          }
+          return defaultIndex;
+        };
+
+        const idxName = getIndex(['name', 'nama'], 0);
+        const idxOutSerial = getIndex(['outserial', 'noseri', 'out_serial'], 1);
+        const idxNo = getIndex(['no'], 2);
+        const idxIdCard = getIndex(['idcard', 'ktp', 'nik'], 3);
+        const idxMobile = getIndex(['nomobile', 'mobile', 'hp', 'no_hp'], 4);
+        const idxAmount = getIndex(['amount', 'tagihan', 'total_tagihan'], 5);
+        const idxPrincipal = getIndex(['fj_oprincipal', 'principal', 'pokok'], 6);
+        const idxAddress = getIndex(['fj_residenceaddress', 'address', 'alamat', 'residenceaddress'], 7);
+        const idxEmail = getIndex(['fj_email', 'email'], 8);
+        const idxFacePhoto = getIndex(['fj_facephoto', 'facephoto', 'foto_wajah'], 9);
+        const idxIdentityCardPhoto = getIndex(['fj_identitycardphoto', 'ktpphoto', 'foto_ktp'], 10);
+
+        rawData = lines.slice(1).map((line, i) => {
+          const cols = parseCSVLine(line);
+          const idCardVal = cols[idxIdCard] || cols[idxOutSerial] || `row_${i}`;
+          return {
+            key: idCardVal,
+            no: cols[idxNo] || (i + 1),
+            name: cols[idxName] || '-',
+            outSerial: cols[idxOutSerial] || '-',
+            idCard: cols[idxIdCard] || '-',
+            nomobile: cols[idxMobile] || '-',
+            amount: parseNumber(cols[idxAmount]),
+            principal: parseNumber(cols[idxPrincipal]),
+            address: cols[idxAddress] || '-',
+            email: cols[idxEmail] || '-',
+            facePhoto: cols[idxFacePhoto] || '',
+            ktpPhoto: cols[idxIdentityCardPhoto] || ''
+          };
+        });
+
+        selectedTargets.clear();
+        handleSearchAndSort();
+        updateMetrics();
+        isFirstLoad = false;
+      } catch (err) {
+        console.error("Error:", err);
+        if (isFirstLoad) {
+          document.getElementById('table-body').innerHTML = `<tr><td colspan="9" class="loading-state" style="color:#ef4444;">Gagal memuat data. Periksa kembali link spreadsheet Anda.</td></tr>`;
+        }
+      }
+    }
+
+    function updateMetrics() {
+      const totalNasabah = rawData.length;
+      const totalAmount = rawData.reduce((acc, curr) => acc + curr.amount, 0);
+      const totalPrincipal = rawData.reduce((acc, curr) => acc + curr.principal, 0);
+
+      document.getElementById('total-nasabah').innerText = totalNasabah.toLocaleString('id-ID');
+      document.getElementById('total-data-badge').innerText = `${totalNasabah.toLocaleString('id-ID')} Data`;
+      document.getElementById('total-outstanding').innerText = formatRupiah(totalAmount);
+      document.getElementById('total-pokok').innerText = formatRupiah(totalPrincipal);
+    }
+
+    function handleSearchAndSort() {
+      const query = document.getElementById('search-box').value.toLowerCase();
+      
+      if (query) {
+        filteredData = rawData.filter(r => 
+          r.name.toLowerCase().includes(query) || 
+          r.outSerial.toLowerCase().includes(query) || 
+          r.idCard.toLowerCase().includes(query) ||
+          r.nomobile.toString().includes(query) ||
+          r.email.toLowerCase().includes(query)
+        );
+      } else {
+        filteredData = [...rawData];
+      }
+
+      const sortVal = document.getElementById('sort-select').value;
+      if (sortVal === 'name-asc') {
+        filteredData.sort((a, b) => a.name.localeCompare(b.name));
+      } else if (sortVal === 'name-desc') {
+        filteredData.sort((a, b) => b.name.localeCompare(a.name));
+      } else if (sortVal === 'amount-desc') {
+        filteredData.sort((a, b) => b.amount - a.amount);
+      } else if (sortVal === 'amount-asc') {
+        filteredData.sort((a, b) => a.amount - b.amount);
+      } else if (sortVal === 'principal-desc') {
+        filteredData.sort((a, b) => b.principal - a.principal);
+      } else if (sortVal === 'principal-asc') {
+        filteredData.sort((a, b) => a.principal - b.principal);
+      }
+
+      currentPage = 1;
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('table-body');
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      const pageData = filteredData.slice(start, end);
+
+      if (pageData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="loading-state">Data tidak ditemukan.</td></tr>`;
+        updateSelectAllCheckbox();
+        return;
+      }
+
+      let html = '';
+      pageData.forEach((row, index) => {
+        const phoneDisplay = row.nomobile !== '-' 
+          ? `<a href="https://wa.me/${row.nomobile}" target="_blank" class="phone-link"><i class="fa-brands fa-whatsapp"></i> ${row.nomobile}</a>`
+          : '-';
+
+        const isChecked = selectedTargets.has(row.key) ? 'checked' : '';
+        const dataJson = encodeURIComponent(JSON.stringify(row));
+
+        html += `
+          <tr>
+            <td style="text-align: center;">
+              <input type="checkbox" class="row-checkbox" value="${row.key}" ${isChecked} onchange="toggleRowSelection('${row.key}')">
+            </td>
+            <td>${start + index + 1}</td>
+            <td><b>${row.name}</b></td>
+            <td>${row.outSerial}</td>
+            <td>${row.idCard}</td>
+            <td>${phoneDisplay}</td>
+            <td class="tag-red">${formatRupiah(row.amount)}</td>
+            <td>${formatRupiah(row.principal)}</td>
+            <td>
+              <button class="btn-detail" onclick="showDetail('${dataJson}')">
+                <i class="fa-solid fa-eye"></i> Detail
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+
+      const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
+      document.getElementById('pagination-info').innerText = `${start + 1}-${Math.min(end, filteredData.length)} dari ${filteredData.length}`;
+      document.getElementById('btn-prev').disabled = currentPage === 1;
+      document.getElementById('btn-next').disabled = currentPage >= totalPages;
+
+      updateSelectAllCheckbox();
+      updateDeleteButtonState();
+    }
+
+    function toggleRowSelection(key) {
+      if (selectedTargets.has(key)) {
+        selectedTargets.delete(key);
+      } else {
+        selectedTargets.add(key);
+      }
+      updateSelectAllCheckbox();
+      updateDeleteButtonState();
+    }
+
+    function toggleSelectAll(master) {
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      const pageData = filteredData.slice(start, end);
+
+      pageData.forEach(row => {
+        if (master.checked) {
+          selectedTargets.add(row.key);
+        } else {
+          selectedTargets.delete(row.key);
+        }
+      });
+
+      renderTable();
+    }
+
+    function updateSelectAllCheckbox() {
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      const pageData = filteredData.slice(start, end);
+      const master = document.getElementById('select-all');
+
+      if (pageData.length === 0) {
+        master.checked = false;
+        master.indeterminate = false;
+        return;
+      }
+
+      const allChecked = pageData.every(row => selectedTargets.has(row.key));
+      const someChecked = pageData.some(row => selectedTargets.has(row.key));
+
+      master.checked = allChecked;
+      master.indeterminate = !allChecked && someChecked;
+    }
+
+    function updateDeleteButtonState() {
+      const btn = document.getElementById('btn-delete-selected');
+      const countLabel = document.getElementById('selected-count');
+      const count = selectedTargets.size;
+
+      countLabel.innerText = count;
+      btn.disabled = count === 0;
+      btn.innerHTML = `<i class="fa-solid fa-trash"></i> Hapus Terpilih (<span id="selected-count">${count}</span>)`;
+    }
+
+    function deleteSelectedRows() {
+      if (selectedTargets.size === 0) return;
+
+      const targetsArr = Array.from(selectedTargets);
+      const confirmMsg = `Apakah Anda yakin ingin menghapus ${targetsArr.length} data terpilih secara permanen?`;
+      if (!confirm(confirmMsg)) return;
+
+      rawData = rawData.filter(item => !selectedTargets.has(item.key));
+      selectedTargets.clear();
+      handleSearchAndSort();
+      updateMetrics();
+      updateDeleteButtonState();
+
+      if (APPS_SCRIPT_URL && APPS_SCRIPT_URL.startsWith('http')) {
+        fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deleteRows',
+            targets: targetsArr
+          })
+        }).catch(err => {
+          console.error("Gagal sinkronisasi background ke Apps Script:", err);
+        });
+      }
+    }
+
+    function showDetail(encodedData) {
+      const row = JSON.parse(decodeURIComponent(encodedData));
+      const contentBody = document.getElementById('detailContentBody');
+
+      const faceImgHtml = row.facePhoto.startsWith('http')
+        ? `<img src="${row.facePhoto}" class="modal-thumb" alt="Face Photo" loading="lazy" onclick="openImageModal('${row.facePhoto}')">`
+        : '<div style="font-size:12px; color:#94a3b8; padding:20px; border:1px dashed #cbd5e1; border-radius:8px;">Tidak ada foto</div>';
+
+      const ktpImgHtml = row.ktpPhoto.startsWith('http')
+        ? `<img src="${row.ktpPhoto}" class="modal-thumb" alt="KTP Photo" loading="lazy" onclick="openImageModal('${row.ktpPhoto}')">`
+        : '<div style="font-size:12px; color:#94a3b8; padding:20px; border:1px dashed #cbd5e1; border-radius:8px;">Tidak ada foto</div>';
+
+      contentBody.innerHTML = `
+        <div class="detail-group">
+          <label>Nama Nasabah</label>
+          <div style="font-size: 15px; font-weight:700;">${row.name}</div>
+        </div>
+        <div class="detail-group">
+          <label>Residence Address</label>
+          <div>${row.address}</div>
+        </div>
+        <div class="detail-group">
+          <label>Email</label>
+          <div>${row.email}</div>
+        </div>
+        <div class="photo-grid-modal">
+          <div class="photo-box">
+            <label><i class="fa-solid fa-user"></i> Face Photo</label>
+            ${faceImgHtml}
+          </div>
+          <div class="photo-box">
+            <label><i class="fa-solid fa-id-card"></i> KTP Photo</label>
+            ${ktpImgHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('detailModal').style.display = 'flex';
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').style.display = 'none';
+    }
+
+    function openImageModal(url) {
+      document.getElementById('modalImage').src = url;
+      document.getElementById('imageModal').style.display = 'flex';
+    }
+
+    function closeImageModal() {
+      document.getElementById('imageModal').style.display = 'none';
+      document.getElementById('modalImage').src = '';
+    }
+
+    document.addEventListener('keydown', (e) => { 
+      if (e.key === 'Escape') {
+        closeDetailModal();
+        closeImageModal();
+      } 
+    });
+
+    function changeRowsPerPage() {
+      pageSize = parseInt(document.getElementById('rows-per-page').value);
+      currentPage = 1;
+      renderTable();
+    }
+
+    function prevPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        renderTable();
+      }
+    }
+
+    function nextPage() {
+      const totalPages = Math.ceil(filteredData.length / pageSize);
+      if (currentPage < totalPages) {
+        currentPage++;
+        renderTable();
+      }
+    }
+
+    fetchData();
+  </script>
+</body>
+</html>
